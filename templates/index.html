@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KaliScan v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #060a12;
+  --bg1:     #0b1120;
+  --bg2:     #0e1628;
+  --bg3:     #121d33;
+  --surf:    #16233a;
+  --surf2:   #1c2d47;
+  --bdr:     #1e3050;
+  --bdr2:    #2a4070;
+  --txt:     #c8d8f0;
+  --txt2:    #6888b0;
+  --txt3:    #304060;
+  --acc:     #00c8ff;
+  --acc2:    #0090c0;
+  --grn:     #00e87a;
+  --grn2:    #00a050;
+  --red:     #ff3e5a;
+  --red2:    #cc2040;
+  --amb:     #ffb020;
+  --pur:     #a060ff;
+  --mono:    'IBM Plex Mono', monospace;
+  --display: 'Rajdhani', sans-serif;
+  --r:       6px;
+  --r2:      10px;
+  --shadow:  0 4px 24px rgba(0,0,0,0.5);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:var(--mono);font-size:12.5px;
+  min-height:100vh;overflow-x:hidden;
+}
+/* scan lines */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 22px,rgba(0,200,255,.018) 23px);
+}
+/* ── LAYOUT ─────────────────────────────────────────── */
+.shell{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+/* ── TOPBAR ─────────────────────────────────────────── */
+.topbar{
+  display:flex;align-items:center;gap:1.5rem;
+  padding:0 1.5rem;height:52px;
+  background:rgba(11,17,32,0.97);
+  border-bottom:1px solid var(--bdr);
+  flex-shrink:0;
+}
+.logo{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--display);font-size:22px;font-weight:700;
+  letter-spacing:.06em;color:var(--txt);
+}
+.logo-hex{
+  width:30px;height:30px;background:var(--acc);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#000;font-weight:700;
+}
+.logo em{color:var(--acc);font-style:normal;}
+.topbar-spacer{flex:1;}
+.net-pill{
+  display:flex;align-items:center;gap:7px;
+  background:var(--bg3);border:1px solid var(--bdr);
+  border-radius:20px;padding:4px 14px;
+  font-size:11px;color:var(--txt2);
+}
+.net-pill .live-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--grn);
+  animation:livepulse 2s ease-in-out infinite;
+}
+@keyframes livepulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,232,122,.4);}50%{opacity:.6;box-shadow:0 0 0 4px transparent;}}
+.refresh-countdown{
+  background:var(--bg3);border:1px solid var(--bdr);
+  border-radius:20px;padding:4px 14px;
+  font-size:11px;color:var(--txt2);
+  display:flex;align-items:center;gap:6px;
+}
+.rc-ring{
+  width:16px;height:16px;position:relative;flex-shrink:0;
+}
+.rc-ring svg{transform:rotate(-90deg);}
+.rc-ring circle.bg{fill:none;stroke:var(--bdr2);stroke-width:2;}
+.rc-ring circle.fg{fill:none;stroke:var(--acc);stroke-width:2;
+  stroke-dasharray:44;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear;}
+/* ── WORKSPACE ──────────────────────────────────────── */
+.workspace{display:flex;flex:1;overflow:hidden;}
+/* ── SIDEBAR ────────────────────────────────────────── */
+.sidebar{
+  width:290px;flex-shrink:0;
+  background:var(--bg1);border-right:1px solid var(--bdr);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.sb-head{
+  padding:1rem 1rem .75rem;border-bottom:1px solid var(--bdr);
+  flex-shrink:0;
+}
+.sb-title{
+  font-family:var(--display);font-size:13px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--txt2);
+  margin-bottom:.75rem;
+}
+.target-row{display:flex;gap:6px;margin-bottom:6px;}
+.net-input{
+  flex:1;background:var(--bg3);border:1px solid var(--bdr);
+  border-radius:var(--r);padding:7px 10px;
+  color:var(--txt);font-family:var(--mono);font-size:12px;outline:none;
+  transition:border .15s;
+}
+.net-input:focus{border-color:var(--acc);}
+.btn{
+  background:var(--surf);border:1px solid var(--bdr2);color:var(--txt2);
+  padding:6px 12px;border-radius:var(--r);cursor:pointer;
+  font-family:var(--mono);font-size:11px;transition:all .15s;white-space:nowrap;
+}
+.btn:hover{background:var(--surf2);color:var(--txt);border-color:var(--acc);}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#000;font-weight:600;}
+.btn.primary:hover{background:var(--acc2);}
+.btn.danger{background:var(--red2);border-color:var(--red);color:#fff;}
+.btn.danger:hover{background:var(--red);}
+.sweep-row{display:flex;gap:6px;align-items:center;}
+/* filter bar */
+.filter-bar{
+  padding:.6rem 1rem;border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.filter-bar label{font-size:11px;color:var(--txt2);display:flex;align-items:center;gap:5px;cursor:pointer;}
+.ck{
+  width:14px;height:14px;border:1px solid var(--bdr2);border-radius:3px;
+  background:var(--bg3);appearance:none;cursor:pointer;
+  display:grid;place-items:center;
+}
+.ck:checked{background:var(--acc);border-color:var(--acc);}
+.ck:checked::after{content:'✓';font-size:10px;color:#000;line-height:1;}
+.host-count{margin-left:auto;font-size:10px;color:var(--txt3);}
+/* host list */
+.host-scroll{flex:1;overflow-y:auto;padding:.5rem;}
+.host-card{
+  border:1px solid var(--bdr);border-radius:var(--r2);
+  margin-bottom:6px;cursor:pointer;transition:all .15s;
+  background:var(--bg2);overflow:hidden;
+}
+.host-card:hover{border-color:var(--bdr2);background:var(--bg3);}
+.host-card.active{border-color:var(--acc);background:rgba(0,200,255,.04);}
+.host-card.offline{opacity:.5;}
+.hc-top{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 12px;
+}
+.status-dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+}
+.status-dot.up{background:var(--grn);box-shadow:0 0 6px var(--grn);}
+.status-dot.down{background:var(--txt3);}
+.hc-ip{font-size:13px;font-weight:500;color:var(--txt);flex:1;}
+.hc-badge{font-size:9px;padding:2px 6px;border-radius:3px;font-weight:600;}
+.hc-badge.vuln{background:rgba(255,62,90,.15);color:var(--red);border:1px solid rgba(255,62,90,.3);}
+.hc-badge.clean{background:rgba(0,232,122,.1);color:var(--grn);border:1px solid rgba(0,232,122,.2);}
+.hc-badge.new{background:rgba(160,96,255,.15);color:var(--pur);border:1px solid rgba(160,96,255,.3);}
+.hc-meta{padding:0 12px 9px;display:flex;flex-wrap:wrap;gap:3px;}
+.port-chip{
+  font-size:10px;padding:1px 5px;border-radius:3px;
+  background:rgba(0,200,255,.08);color:var(--acc);border:1px solid rgba(0,200,255,.2);
+}
+.port-chip.vuln{background:rgba(255,62,90,.1);color:var(--red);border-color:rgba(255,62,90,.25);}
+.hc-scanbtn{
+  width:calc(100% - 24px);margin:0 12px 9px;
+  padding:5px;background:var(--acc);border:none;
+  border-radius:4px;color:#000;font-family:var(--mono);font-size:11px;
+  font-weight:600;cursor:pointer;transition:background .15s;
+}
+.hc-scanbtn:hover{background:var(--acc2);}
+/* ── MAIN CONTENT ───────────────────────────────────── */
+.main{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+/* welcome */
+.welcome{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:1rem;padding:3rem;text-align:center;
+}
+.welcome-glyph{font-size:56px;opacity:.15;line-height:1;}
+.welcome h2{font-family:var(--display);font-size:20px;color:var(--txt2);font-weight:600;letter-spacing:.05em;}
+.welcome p{color:var(--txt3);max-width:300px;line-height:1.7;}
+/* ── SCAN PROGRESS ──────────────────────────────────── */
+.scan-view{padding:1.5rem;flex:1;}
+.sv-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.sv-title{font-family:var(--display);font-size:18px;font-weight:700;letter-spacing:.04em;}
+.sv-status{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--txt2);}
+.spin{width:13px;height:13px;border:2px solid var(--bdr2);border-top-color:var(--acc);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+/* scan steps */
+.scan-steps{display:flex;flex-direction:column;gap:4px;margin-bottom:1rem;}
+.step-row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg2);border:1px solid var(--bdr);
+  border-radius:var(--r);padding:7px 12px;transition:all .2s;
+}
+.step-row.running{border-color:var(--acc);background:rgba(0,200,255,.04);}
+.step-row.done{border-color:var(--grn2);background:rgba(0,232,122,.03);}
+.step-row.skipped{opacity:.4;}
+.step-icon{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.step-icon.wait{background:var(--bg3);color:var(--txt3);}
+.step-icon.run{background:rgba(0,200,255,.15);color:var(--acc);}
+.step-icon.ok{background:rgba(0,232,122,.15);color:var(--grn);}
+.step-icon.skip{background:var(--bg3);color:var(--txt3);}
+.step-name{font-size:12px;font-weight:500;}
+.step-cmd{font-size:10px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* terminal */
+.term{
+  background:#000;border:1px solid var(--bdr);border-radius:var(--r2);
+  font-size:11px;line-height:1.75;
+  height:180px;overflow-y:auto;padding:.75rem 1rem;
+}
+.term .tl{color:#7ee787;}
+.term .tw{color:#f0883e;}
+.term .ti{color:#58a6ff;}
+.term .td{color:#3a4a5a;}
+.term .tv{color:#ff7b72;}
+/* ── REPORT ─────────────────────────────────────────── */
+.report{padding:1.5rem;}
+.rep-header{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  margin-bottom:1.5rem;gap:1rem;
+}
+.rep-title{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:.04em;}
+.rep-subtitle{font-size:11px;color:var(--txt2);margin-top:4px;}
+.rep-actions{display:flex;gap:7px;flex-shrink:0;}
+/* stats */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:1.5rem;}
+.stat{
+  background:var(--bg2);border:1px solid var(--bdr);
+  border-radius:var(--r2);padding:12px 10px;text-align:center;
+}
+.stat-n{font-family:var(--display);font-size:26px;font-weight:700;}
+.stat-l{font-size:10px;color:var(--txt2);margin-top:3px;letter-spacing:.04em;}
+.stat.c .stat-n{color:var(--red);}
+.stat.h .stat-n{color:var(--amb);}
+.stat.g .stat-n{color:var(--grn);}
+.stat.b .stat-n{color:var(--acc);}
+.stat.p .stat-n{color:var(--pur);}
+/* section title */
+.sec-title{
+  font-family:var(--display);font-size:14px;font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase;
+  color:var(--txt2);margin-bottom:.75rem;
+  display:flex;align-items:center;gap:8px;
+}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--bdr);}
+/* host detail */
+.host-block{
+  background:var(--bg2);border:1px solid var(--bdr);
+  border-radius:var(--r2);margin-bottom:1.5rem;overflow:hidden;
+}
+.hb-head{
+  background:var(--bg3);border-bottom:1px solid var(--bdr);
+  padding:1rem 1.25rem;display:flex;align-items:center;gap:1rem;
+}
+.hb-ip{font-family:var(--display);font-size:18px;font-weight:700;letter-spacing:.04em;}
+.hb-detail{font-size:11px;color:var(--txt2);margin-top:3px;}
+.hb-badges{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.badge{font-size:10px;padding:3px 9px;border-radius:3px;font-weight:600;}
+.badge.up{background:rgba(0,232,122,.12);color:var(--grn);border:1px solid rgba(0,232,122,.25);}
+.badge.down{background:rgba(48,64,96,.3);color:var(--txt3);border:1px solid var(--bdr);}
+.badge.crit{background:rgba(255,62,90,.15);color:var(--red);border:1px solid rgba(255,62,90,.3);}
+.badge.high{background:rgba(255,176,32,.12);color:var(--amb);border:1px solid rgba(255,176,32,.25);}
+.badge.info{background:rgba(0,200,255,.1);color:var(--acc);border:1px solid rgba(0,200,255,.2);}
+/* tabs */
+.tabs{display:flex;border-bottom:1px solid var(--bdr);padding:0 1.25rem;}
+.tab{
+  padding:8px 16px;font-size:11px;color:var(--txt2);cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:all .15s;letter-spacing:.04em;
+}
+.tab:hover{color:var(--txt);}
+.tab.active{color:var(--acc);border-bottom-color:var(--acc);}
+.tab-pane{display:none;padding:1.25rem;}
+.tab-pane.active{display:block;}
+/* ports table */
+.ptable{width:100%;border-collapse:collapse;}
+.ptable th{
+  text-align:left;padding:7px 10px;
+  color:var(--txt3);font-size:10px;text-transform:uppercase;letter-spacing:.07em;
+  border-bottom:1px solid var(--bdr);font-weight:500;
+}
+.ptable td{
+  padding:8px 10px;border-bottom:1px solid rgba(30,48,80,.5);
+  font-size:11.5px;vertical-align:top;
+}
+.ptable tr:hover td{background:rgba(255,255,255,.015);}
+.pn{color:var(--acc);font-weight:500;}
+.so{color:var(--grn);font-weight:500;}
+.sc{color:var(--txt3);}
+.ver{color:var(--txt2);font-size:10.5px;}
+.sclist{font-size:10px;color:var(--txt3);}
+.sclist .sl{padding:1px 0;border-left:2px solid var(--bdr);padding-left:5px;margin:2px 0;color:var(--txt2);}
+.sclist .sl.vl{color:var(--red);border-left-color:var(--red);}
+/* vuln cards */
+.vuln-grid{display:flex;flex-direction:column;gap:8px;}
+.vuln-card{
+  border:1px solid rgba(255,62,90,.2);border-radius:var(--r);
+  background:rgba(255,62,90,.04);padding:10px 13px;
+}
+.vc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.vc-title{font-size:12px;font-weight:500;}
+.sev-badge{font-size:10px;padding:2px 7px;border-radius:3px;font-weight:600;}
+.sev-badge.CRITICAL{background:rgba(255,62,90,.25);color:var(--red);}
+.sev-badge.HIGH{background:rgba(255,176,32,.2);color:var(--amb);}
+.sev-badge.MEDIUM{background:rgba(160,96,255,.15);color:var(--pur);}
+.sev-badge.LOW{background:rgba(0,200,255,.1);color:var(--acc);}
+.vc-detail{font-size:11px;color:var(--txt2);line-height:1.6;}
+.vc-cve{font-size:10px;color:var(--acc);background:rgba(0,200,255,.08);padding:1px 7px;border-radius:3px;margin-top:5px;display:inline-block;}
+.vc-port{font-size:10px;color:var(--txt3);margin-top:3px;}
+/* ── MITIGATIONS ──────────────────────────────────────── */
+.mit-grid{display:flex;flex-direction:column;gap:10px;}
+.mit-card{
+  border:1px solid var(--bdr);border-radius:var(--r2);
+  background:var(--bg3);overflow:hidden;
+}
+.mit-head{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-bottom:1px solid var(--bdr);
+  background:var(--surf);cursor:pointer;
+}
+.mit-head:hover{background:var(--surf2);}
+.mit-title{font-size:12px;font-weight:500;flex:1;}
+.mit-sev{font-size:10px;padding:2px 7px;border-radius:3px;font-weight:600;}
+.mit-body{padding:12px 14px;display:none;}
+.mit-body.open{display:block;}
+.mit-desc{font-size:11.5px;color:var(--txt2);line-height:1.7;margin-bottom:.75rem;}
+.mit-steps-title{font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.4rem;}
+.mit-steps{list-style:none;display:flex;flex-direction:column;gap:4px;}
+.mit-steps li{
+  font-size:11.5px;color:var(--txt2);line-height:1.5;
+  padding-left:12px;position:relative;
+}
+.mit-steps li::before{content:'›';position:absolute;left:0;color:var(--acc);}
+.mit-cmds{margin-top:.75rem;}
+.mit-cmd-block{
+  background:#000;border:1px solid var(--bdr);border-radius:var(--r);
+  padding:.6rem .75rem;margin-top:4px;
+  font-size:11px;color:var(--grn);line-height:1.7;
+}
+/* raw output */
+.raw-pre{
+  background:#000;border:1px solid var(--bdr);border-radius:var(--r);
+  padding:.75rem 1rem;font-size:11px;color:var(--grn);
+  line-height:1.7;max-height:350px;overflow-y:auto;
+  white-space:pre-wrap;word-break:break-all;
+}
+/* ── SCAN PROGRESS BLOCKS ─────────────────────────────── */
+.sp-block{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:var(--r);
+  margin-bottom:6px;overflow:hidden;
+}
+.sp-block-head{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 12px;cursor:pointer;
+}
+.sp-block-head:hover{background:rgba(255,255,255,.02);}
+.sp-block-name{font-size:12px;font-weight:500;}
+.sp-block-cmd{font-size:10px;color:var(--txt3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp-block-body{display:none;}
+.sp-block-body.open{display:block;}
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:2px;}
+/* ── SCAN PICKER MODAL ──────────────────────────────────── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;
+}
+.modal-overlay.open{display:flex;}
+.modal-box{
+  background:var(--bg1);border:1px solid var(--bdr2);border-radius:var(--r2);
+  width:420px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.8);
+  overflow:hidden;
+}
+.modal-head{
+  padding:1rem 1.25rem;border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.modal-head-title{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:.04em;}
+.modal-head-ip{font-size:11px;color:var(--acc);font-family:var(--mono);}
+.modal-close{background:none;border:none;color:var(--txt3);font-size:18px;cursor:pointer;padding:0 4px;line-height:1;}
+.modal-close:hover{color:var(--txt);}
+.modal-body{padding:.75rem;max-height:70vh;overflow-y:auto;}
+.scan-opt{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:var(--r);
+  border:1px solid var(--bdr);background:var(--bg2);
+  margin-bottom:5px;cursor:pointer;transition:all .15s;
+}
+.scan-opt:hover{border-color:var(--acc);background:rgba(0,200,255,.05);}
+.scan-opt.full{border-color:var(--grn2);background:rgba(0,232,122,.04);}
+.scan-opt.full:hover{border-color:var(--grn);background:rgba(0,232,122,.09);}
+.scan-opt-icon{font-size:15px;flex-shrink:0;width:20px;text-align:center;}
+.scan-opt-info{flex:1;}
+.scan-opt-name{font-size:12.5px;font-weight:500;color:var(--txt);}
+.scan-opt-desc{font-size:10px;color:var(--txt3);margin-top:1px;}
+.scan-opt-cmd{font-size:9.5px;color:var(--txt3);font-family:var(--mono);background:var(--bg3);padding:1px 5px;border-radius:3px;}
+.modal-sep{height:1px;background:var(--bdr);margin:.5rem 0;}
+/* ── SCAN HISTORY (relatório inline) ──────────────────────── */
+.hist-chip{font-size:10px;padding:1px 7px;border-radius:3px;font-weight:600;}
+.hist-chip.port{background:rgba(0,200,255,.1);color:var(--acc);border:1px solid rgba(0,200,255,.2);}
+.hist-chip.vuln{background:rgba(255,62,90,.1);color:var(--red);border:1px solid rgba(255,62,90,.25);}
+.hist-body{display:none;}
+.hist-body.open{display:block;}
+.hist-body-inner{padding:10px 12px;}
+.hist-raw-pre{
+  background:#000;border:1px solid var(--bdr);border-radius:var(--r);
+  padding:.6rem .75rem;font-size:10.5px;color:var(--grn);
+  line-height:1.7;max-height:220px;overflow-y:auto;
+  white-space:pre-wrap;word-break:break-all;
+}
+/* print */
+@media print{
+  .sidebar,.topbar,.rep-actions,.hc-scanbtn,.btn{display:none!important;}
+  .main{overflow:visible;}
+  body{background:#fff;color:#000;}
+  .report{padding:0;}
+}
+/* ── OFFLINE OVERLAY ──────────────────────────────────── */
+.offline-tag{
+  background:var(--bg3);border:1px dashed var(--bdr);
+  border-radius:var(--r);padding:.5rem 1rem;
+  font-size:11px;color:var(--txt3);text-align:center;margin-bottom:.5rem;
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ── TOPBAR ──────────────────────────────────────────── -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-hex">⬡</div>
+    Kali<em>Scan</em> <span style="font-size:11px;color:var(--txt3);font-family:var(--mono);margin-left:4px;">v2</span>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="net-pill"><div class="live-dot"></div>IP: <strong id="topIp">{{ local_ip }}</strong></div>
+  <div class="net-pill">Rede: <strong id="topNet">{{ network }}</strong></div>
+  <div class="refresh-countdown">
+    <div class="rc-ring">
+      <svg width="16" height="16" viewBox="0 0 16 16">
+        <circle class="bg" cx="8" cy="8" r="7"/>
+        <circle class="fg" id="rcCircle" cx="8" cy="8" r="7"/>
+      </svg>
+    </div>
+    Refresh: <strong id="rcText">5:00</strong>
+  </div>
+  <button class="btn" onclick="toggleExportMenu()" id="exportMenuBtn" title="Exportar relatório de todos os hosts" style="font-size:11px;padding:5px 12px;position:relative;">
+    ⎙ Exportar ▾
+    <div id="exportMenu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;background:var(--bg1);border:1px solid var(--bdr2);border-radius:var(--r2);min-width:200px;box-shadow:var(--shadow);z-index:100;overflow:hidden;">
+      <div style="padding:.5rem .75rem;font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--bdr);">Exportar todos os hosts</div>
+      <div onclick="exportAllPDF();toggleExportMenu()" style="padding:.6rem .9rem;font-size:12px;color:var(--txt);cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='rgba(255,255,255,.04)'" onmouseout="this.style.background=''">
+        <span style="color:var(--red);font-weight:700">⎙</span> Relatório PDF completo
+      </div>
+      <div onclick="exportAllJSON();toggleExportMenu()" style="padding:.6rem .9rem;font-size:12px;color:var(--txt);cursor:pointer;display:flex;align-items:center;gap:8px;border-top:1px solid var(--bdr);" onmouseover="this.style.background='rgba(255,255,255,.04)'" onmouseout="this.style.background=''">
+        <span style="color:var(--acc);font-weight:700">↓</span> Dados JSON completos
+      </div>
+    </div>
+  </button>
+</div>
+
+<!-- ── WORKSPACE ────────────────────────────────────────── -->
+<div class="workspace">
+
+<!-- ── SIDEBAR ──────────────────────────────────────────── -->
+<div class="sidebar">
+  <div class="sb-head">
+    <div class="sb-title">Rede / Alvo</div>
+    <div class="target-row">
+      <input class="net-input" id="netInput" type="text" value="{{ network }}" placeholder="192.168.1.0/24">
+      <button class="btn" onclick="autoDetect()">Auto</button>
+    </div>
+    <div class="sweep-row">
+      <button class="btn primary" id="sweepBtn" onclick="startSweep()" style="flex:1">
+        ⬡ Descobrir Rede
+      </button>
+      <button class="btn" onclick="forceSweep()" title="Refresh manual">↻</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <label><input type="checkbox" class="ck" id="showOffline" onchange="renderHosts()"> Mostrar offline</label>
+    <span class="host-count"><span id="onlineCount">0</span> online · <span id="totalCount">0</span> total</span>
+  </div>
+
+  <div class="host-scroll" id="hostScroll">
+    <div style="color:var(--txt3);font-size:11px;text-align:center;padding:2rem;">
+      Clica em "Descobrir Rede" para começar
+    </div>
+  </div>
+</div>
+
+<!-- ── MAIN ──────────────────────────────────────────────── -->
+<div class="main" id="mainArea">
+
+  <!-- WELCOME -->
+  <div class="welcome" id="welcomeView">
+    <div class="welcome-glyph">◈</div>
+    <h2>KaliScan v2</h2>
+    <p>Descobre a rede, selecciona um host e executa análise completa com todos os scripts Nmap.</p>
+  </div>
+
+  <!-- SCAN IN PROGRESS -->
+  <div class="scan-view" id="scanView" style="display:none">
+    <div class="sv-header">
+      <div class="sv-title" id="svTitle">A escanear...</div>
+      <div class="sv-status"><div class="spin" id="svSpin"></div><span id="svStatus">Iniciando</span></div>
+    </div>
+    <div class="scan-steps" id="scanSteps"></div>
+    <div class="term" id="termOut"></div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="report" id="reportView" style="display:none"></div>
+
+</div><!-- /main -->
+</div><!-- /workspace -->
+<!-- ── SCAN PICKER MODAL ─────────────────────────────────── -->
+<div class="modal-overlay" id="scanPickerOverlay" onclick="closeScanPicker(event)">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <div class="modal-head-title">Seleccionar Scan</div>
+        <div class="modal-head-ip" id="pickerIp">—</div>
+      </div>
+      <button class="modal-close" onclick="closeScanPickerDirect()">✕</button>
+    </div>
+    <div class="modal-body" id="pickerBody"></div>
+  </div>
+</div>
+
+</div><!-- /shell -->
+
+<script>
+// ── Estado ──────────────────────────────────────────────────────────
+let hosts = {};            // ip -> host data
+let currentScanES = null;
+let sweepES = null;
+let eventES = null;
+let refreshTimer = 300;
+let refreshInterval = null;
+let sweepRunning = false;
+
+const SCAN_SEQUENCE = [
+  {id:"ping_sweep",    name:"Ping Sweep",           desc:"Hosts activos na rede"},
+  {id:"tcp_connect",   name:"TCP Connect",           desc:"Top 1000 portas"},
+  {id:"version_os",    name:"Versões + OS",          desc:"nmap -sV -O -v"},
+  {id:"default_scripts",name:"Scripts Padrão",       desc:"nmap -sC -sV"},
+  {id:"ftp_backdoor",  name:"FTP Backdoor",          desc:"CVE-2011-2523"},
+  {id:"smb_enum",      name:"SMB Análise",           desc:"Enum + vulns SMB"},
+  {id:"http_scan",     name:"HTTP Análise",          desc:"Headers, enum, sqli"},
+  {id:"aggressive",    name:"Scan Agressivo",        desc:"nmap -A -T4"},
+  {id:"syn_stealth",   name:"SYN Stealth",           desc:"nmap -sS portas 1-1024"},
+  {id:"full_vuln",     name:"Vulnerabilidades NSE",  desc:"--script vuln,exploit,auth"}
+];
+
+// ── Init ──────────────────────────────────────────────────────────
+window.onload = () => {
+  startRefreshCountdown();
+  connectEventStream();
+  loadServerState();
+};
+
+function connectEventStream() {
+  eventES = new EventSource("/api/events");
+  eventES.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "sweep_update") {
+      msg.appeared.forEach(ip => {
+        if (!hosts[ip]) hosts[ip] = {address:ip, status:"up", ports:[], vulnerabilities:[], mitigations:[], os:"", new:true};
+      });
+      msg.disappeared.forEach(ip => {
+        if (hosts[ip]) hosts[ip].status = "down";
+      });
+      renderHosts();
+    }
+    if (msg.type === "host_updated" && hosts[msg.ip]) {
+      // Reload do state para este host
+      fetch("/api/state").then(r=>r.json()).then(s => {
+        if (s.hosts[msg.ip]) {
+          hosts[msg.ip] = s.hosts[msg.ip];
+          renderHosts();
+        }
+      });
+    }
+  };
+}
+
+async function loadServerState() {
+  try {
+    const r = await fetch("/api/state");
+    const s = await r.json();
+    hosts = s.hosts || {};
+    document.getElementById("topIp").textContent = s.local_ip || "—";
+    document.getElementById("topNet").textContent = s.network || "—";
+    document.getElementById("netInput").value = s.network || "192.168.1.0/24";
+    renderHosts();
+  } catch(e) {}
+}
+
+// ── Auto detect ───────────────────────────────────────────────────
+async function autoDetect() {
+  const r = await fetch("/api/network-info");
+  const d = await r.json();
+  document.getElementById("netInput").value = d.network;
+  document.getElementById("topIp").textContent = d.local_ip;
+  document.getElementById("topNet").textContent = d.network;
+}
+
+// ── Refresh countdown ─────────────────────────────────────────────
+function startRefreshCountdown() {
+  clearInterval(refreshInterval);
+  refreshTimer = 300;
+  updateCountdownUI();
+  refreshInterval = setInterval(() => {
+    refreshTimer--;
+    updateCountdownUI();
+    if (refreshTimer <= 0) {
+      refreshTimer = 300;
+      forceSweep();
+    }
+  }, 1000);
+}
+
+function updateCountdownUI() {
+  const m = Math.floor(refreshTimer / 60);
+  const s = refreshTimer % 60;
+  document.getElementById("rcText").textContent = `${m}:${s.toString().padStart(2,"0")}`;
+  const circ = document.getElementById("rcCircle");
+  const pct = refreshTimer / 300;
+  const dash = 44;
+  circ.style.strokeDashoffset = dash * (1 - pct);
+}
+
+function forceSweep() {
+  if (!sweepRunning) startSweep();
+  startRefreshCountdown();
+}
+
+// ── Sweep (ping scan) ─────────────────────────────────────────────
+function startSweep() {
+  if (sweepRunning) return;
+  sweepRunning = true;
+  const network = document.getElementById("netInput").value.trim();
+  if (!network) return;
+
+  const btn = document.getElementById("sweepBtn");
+  btn.textContent = "⬡ Varrendo rede...";
+  btn.disabled = true;
+
+  if (sweepES) sweepES.close();
+  sweepES = new EventSource(`/api/sweep/stream?network=${encodeURIComponent(network)}`);
+
+  sweepES.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "host_found") {
+      if (!hosts[msg.ip]) {
+        hosts[msg.ip] = {address:msg.ip, status:"up", ports:[], vulnerabilities:[], mitigations:[], os:"", new:true, last_scanned:null};
+      } else {
+        hosts[msg.ip].status = "up";
+      }
+      renderHosts();
+    }
+    if (msg.type === "sweep_complete" || msg.type === "done") {
+      sweepRunning = false;
+      btn.textContent = "⬡ Descobrir Rede";
+      btn.disabled = false;
+      sweepES.close();
+      renderHosts();
+    }
+  };
+  sweepES.onerror = () => {
+    sweepRunning = false;
+    btn.textContent = "⬡ Descobrir Rede";
+    btn.disabled = false;
+  };
+}
+
+// ── Render sidebar hosts ──────────────────────────────────────────
+function renderHosts() {
+  const showOffline = document.getElementById("showOffline").checked;
+  const container = document.getElementById("hostScroll");
+  const all = Object.values(hosts);
+  const online = all.filter(h => h.status === "up");
+  const offline = all.filter(h => h.status === "down");
+
+  document.getElementById("onlineCount").textContent = online.length;
+  document.getElementById("totalCount").textContent = all.length;
+
+  let html = "";
+
+  if (online.length === 0 && !showOffline) {
+    html = `<div style="color:var(--txt3);font-size:11px;text-align:center;padding:2rem;">Nenhum host online detectado</div>`;
+  }
+
+  online.forEach(h => { html += hostCardHTML(h); });
+
+  if (showOffline && offline.length > 0) {
+    html += `<div class="offline-tag">── ${offline.length} host(s) offline ──</div>`;
+    offline.forEach(h => { html += hostCardHTML(h); });
+  }
+
+  container.innerHTML = html;
+}
+
+function hostCardHTML(h) {
+  const isUp = h.status === "up";
+  const vulnCount = (h.vulnerabilities || []).length;
+  const openPorts = (h.ports || []).filter(p => p.state === "open");
+  const scanned = !!h.last_scanned;
+  const isNew = h.new && !scanned;
+
+  return `<div class="host-card ${isUp ? '' : 'offline'}" onclick="selectHost('${h.address}')">
+    <div class="hc-top">
+      <div class="status-dot ${isUp ? 'up' : 'down'}"></div>
+      <div class="hc-ip">${h.address}</div>
+      ${isNew ? '<span class="hc-badge new">NOVO</span>' : ''}
+      ${scanned && vulnCount > 0 ? `<span class="hc-badge vuln">${vulnCount} VULN</span>` : ''}
+      ${scanned && vulnCount === 0 ? '<span class="hc-badge clean">OK</span>' : ''}
+    </div>
+    ${(h.hostname || h.os) ? `<div style="padding:0 12px 6px;font-size:10px;color:var(--txt3)">${h.hostname || ''} ${h.os ? '· '+h.os.substring(0,30) : ''}</div>` : ''}
+    ${openPorts.length > 0 ? `<div class="hc-meta">${openPorts.slice(0,10).map(p => {
+      const isVuln = (h.vulnerabilities||[]).some(v => v.port === p.port);
+      return `<span class="port-chip ${isVuln?'vuln':''}">${p.port}</span>`;
+    }).join('')}</div>` : ''}
+    ${isUp ? `<button class="hc-scanbtn" onclick="event.stopPropagation();openScanPicker('${h.address}')">
+      ${scanned ? '↺ Escanear' : '▶ Escanear'}</button>` : ''}
+  </div>`;
+}
+
+// ── Select host (show report if scanned) ─────────────────────────
+function selectHost(ip) {
+  const h = hosts[ip];
+  if (!h) return;
+  if (h.last_scanned) {
+    showReport(h);
+  } else if (h.status === "up") {
+    startFullScan(ip);
+  }
+}
+
+// ── Full scan ─────────────────────────────────────────────────────
+function startFullScan(ip) {
+  const network = document.getElementById("netInput").value.trim();
+  showView("scanView");
+  document.getElementById("svTitle").textContent = `Scan Completo → ${ip}`;
+  document.getElementById("svStatus").textContent = "A iniciar...";
+  document.getElementById("svSpin").style.display = "block";
+
+  // Render steps
+  const stepsEl = document.getElementById("scanSteps");
+  stepsEl.innerHTML = SCAN_SEQUENCE.map(s =>
+    `<div class="step-row" id="step_${s.id}">
+      <div class="step-icon wait" id="si_${s.id}">○</div>
+      <span class="step-name">${s.name}</span>
+      <span class="step-cmd" id="sc_${s.id}">${s.desc}</span>
+    </div>`
+  ).join("");
+
+  const term = document.getElementById("termOut");
+  term.innerHTML = "";
+
+  if (currentScanES) currentScanES.close();
+  currentScanES = new EventSource(`/api/full-scan/stream?target=${ip}&network=${encodeURIComponent(network)}`);
+
+  let currentScanId = null;
+
+  currentScanES.onmessage = e => {
+    const msg = JSON.parse(e.data);
+
+    if (msg.type === "scan_start") {
+      currentScanId = msg.scan_id;
+      const row = document.getElementById(`step_${msg.scan_id}`);
+      const icon = document.getElementById(`si_${msg.scan_id}`);
+      const cmd = document.getElementById(`sc_${msg.scan_id}`);
+      if (row) row.className = "step-row running";
+      if (icon) { icon.className = "step-icon run"; icon.innerHTML = '<div class="spin" style="width:12px;height:12px;border-width:1.5px"></div>'; }
+      if (cmd) cmd.textContent = msg.cmd;
+      appendTerm(`<span class="ti">▶ ${esc(msg.cmd)}</span>`);
+    }
+    else if (msg.type === "scan_done") {
+      const row = document.getElementById(`step_${msg.scan_id}`);
+      const icon = document.getElementById(`si_${msg.scan_id}`);
+      if (row) row.className = "step-row done";
+      if (icon) { icon.className = "step-icon ok"; icon.textContent = "✓"; }
+    }
+    else if (msg.type === "line") {
+      const d = msg.data;
+      const cls = /VULNERABLE|CVE-|EXPLOIT|BACKDOOR/.test(d) ? "tv"
+                : /open/.test(d) ? "tl"
+                : /WARNING|ERROR/.test(d) ? "tw"
+                : /Nmap|Starting/.test(d) ? "ti"
+                : "td";
+      appendTerm(`<span class="${cls}">${esc(d)}</span>`);
+    }
+    else if (msg.type === "complete") {
+      const h = msg.host;
+      h.last_scanned = new Date().toISOString();
+      h.new = false;
+      hosts[ip] = h;
+      renderHosts();
+      showReport(h);
+      document.getElementById("svSpin").style.display = "none";
+      document.getElementById("svStatus").textContent = "Concluído";
+      currentScanES.close();
+    }
+    else if (msg.type === "error") {
+      appendTerm(`<span class="tw">ERRO: ${esc(msg.message || "")}</span>`);
+    }
+  };
+
+  currentScanES.onerror = () => {
+    document.getElementById("svSpin").style.display = "none";
+    document.getElementById("svStatus").textContent = "Conexão encerrada";
+  };
+}
+
+function appendTerm(html) {
+  const t = document.getElementById("termOut");
+  t.innerHTML += html + "<br>";
+  t.scrollTop = t.scrollHeight;
+}
+
+// ── Show report ───────────────────────────────────────────────────
+function showReport(h) {
+  showView("reportView");
+  const el = document.getElementById("reportView");
+  el.innerHTML = buildReport(h);
+}
+
+function buildReport(h) {
+  const openPorts = (h.ports||[]).filter(p => p.state === "open");
+  const vulns = h.vulnerabilities || [];
+  const mits = h.mitigations || [];
+  const scannedAt = h.last_scanned ? new Date(h.last_scanned).toLocaleString("pt-PT") : "—";
+
+  const critCount = vulns.filter(v=>v.severity==="CRITICAL").length;
+  const highCount = vulns.filter(v=>v.severity==="HIGH").length;
+  const totalVulns = vulns.length;
+
+  let html = `
+  <div class="rep-header">
+    <div>
+      <div class="rep-title">Relatório de Segurança — ${h.address}</div>
+      <div class="rep-subtitle">
+        ${h.hostname ? h.hostname+" · " : ""}
+        ${h.os || "OS desconhecido"} · 
+        ${h.mac ? "MAC "+h.mac+(h.vendor?" ("+h.vendor+")":"")+" · " : ""}
+        Scaneado em ${scannedAt}
+      </div>
+    </div>
+    <div class="rep-actions">
+      <button class="btn" onclick="exportJSON('${h.address}')" title="Dados completos em JSON estruturado">↓ JSON</button>
+      <button class="btn" onclick="exportPDFReport('${h.address}')" title="Relatório PDF detalhado com todo o output dos scans" style="background:var(--red2);border-color:var(--red);color:#fff;">⎙ PDF</button>
+      <button class="btn primary" onclick="startFullScan('${h.address}')">↺ Rescan</button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat g"><div class="stat-n">${openPorts.length}</div><div class="stat-l">Portas Abertas</div></div>
+    <div class="stat c"><div class="stat-n">${critCount}</div><div class="stat-l">Críticas</div></div>
+    <div class="stat h"><div class="stat-n">${highCount}</div><div class="stat-l">Altas</div></div>
+    <div class="stat p"><div class="stat-n">${totalVulns}</div><div class="stat-l">Total Vulns</div></div>
+    <div class="stat b"><div class="stat-n">${mits.length}</div><div class="stat-l">Mitigações</div></div>
+  </div>`;
+
+  // ── Host block ──
+  html += `<div class="host-block">
+    <div class="hb-head">
+      <div>
+        <div class="hb-ip">${h.address} ${h.hostname ? '<span style="color:var(--txt2);font-size:13px;">('+h.hostname+')</span>' : ''}</div>
+        <div class="hb-detail">${h.os||"OS não detectado"}</div>
+      </div>
+      <div class="hb-badges">
+        <span class="badge up">ONLINE</span>
+        ${critCount > 0 ? `<span class="badge crit">${critCount} CRÍTICO${critCount>1?"S":""}</span>` : ""}
+        ${highCount > 0 ? `<span class="badge high">${highCount} ALTO${highCount>1?"S":""}</span>` : ""}
+        <span class="badge info">${openPorts.length} portas</span>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'tp_ports_${h.address.replace(/\./g,'_')}')">Portas e Serviços</div>
+      <div class="tab" onclick="switchTab(this,'tp_vulns_${h.address.replace(/\./g,'_')}')">Vulnerabilidades (${vulns.length})</div>
+      <div class="tab" onclick="switchTab(this,'tp_mit_${h.address.replace(/\./g,'_')}')">Mitigações (${mits.length})</div>
+      <div class="tab" onclick="switchTab(this,'tp_raw_${h.address.replace(/\./g,'_')}')">Output Raw</div>
+    </div>`;
+
+  // ── Ports tab ──
+  html += `<div class="tab-pane active" id="tp_ports_${h.address.replace(/\./g,'_')}">`;
+  if (openPorts.length > 0) {
+    html += `<table class="ptable"><thead><tr>
+      <th>Porta</th><th>Estado</th><th>Serviço</th><th>Versão</th><th>Scripts NSE</th>
+    </tr></thead><tbody>`;
+    openPorts.forEach(p => {
+      const hasVuln = vulns.some(v => v.port === p.port);
+      const vulnScripts = (p.scripts||[]).filter(s => /VULN|CVE|EXPLOIT|BACKDOOR|WEAK/i.test(s));
+      const otherScripts = (p.scripts||[]).filter(s => !/VULN|CVE|EXPLOIT|BACKDOOR|WEAK/i.test(s)).slice(0,4);
+      html += `<tr>
+        <td class="pn" style="${hasVuln?'color:var(--red)':''}">${p.port}/${p.protocol}</td>
+        <td class="${p.state==='open'?'so':'sc'}">${p.state}</td>
+        <td>${p.service}</td>
+        <td class="ver">${p.version||"—"}</td>
+        <td class="sclist">
+          ${vulnScripts.map(s=>`<div class="sl vl">${esc(s.substring(0,100))}</div>`).join("")}
+          ${otherScripts.map(s=>`<div class="sl">${esc(s.substring(0,100))}</div>`).join("")}
+        </td>
+      </tr>`;
+    });
+    html += `</tbody></table>`;
+  } else {
+    html += `<p style="color:var(--txt3);font-size:12px;padding:.5rem">Nenhuma porta aberta detectada.</p>`;
+  }
+  html += `</div>`;
+
+  // ── Vulns tab ──
+  html += `<div class="tab-pane" id="tp_vulns_${h.address.replace(/\./g,'_')}">`;
+  if (vulns.length > 0) {
+    html += `<div class="vuln-grid">`;
+    vulns.forEach(v => {
+      html += `<div class="vuln-card">
+        <div class="vc-head">
+          <span class="vc-title">Porta ${v.port} — ${v.service}</span>
+          <span class="sev-badge ${v.severity||'HIGH'}">${v.severity||'HIGH'}</span>
+        </div>
+        <div class="vc-detail">${esc(v.detail)}</div>
+        ${v.cve ? `<div class="vc-cve">${v.cve}</div>` : ""}
+      </div>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<p style="color:var(--grn);font-size:12px;padding:.5rem">✓ Nenhuma vulnerabilidade crítica detectada pelos scripts NSE.</p>`;
+  }
+  html += `</div>`;
+
+  // ── Mitigations tab ──
+  html += `<div class="tab-pane" id="tp_mit_${h.address.replace(/\./g,'_')}">`;
+  if (mits.length > 0) {
+    html += `<div class="mit-grid">`;
+    mits.forEach((m, i) => {
+      const id = `mit_${h.address.replace(/\./g,'_')}_${i}`;
+      html += `<div class="mit-card">
+        <div class="mit-head" onclick="toggleMit('${id}')">
+          <span class="sev-badge ${m.severity||'HIGH'}">${m.severity||'HIGH'}</span>
+          <span class="mit-title">${esc(m.title)}</span>
+          ${m.cvss ? `<span style="font-size:10px;color:var(--txt3)">CVSS ${m.cvss}</span>` : ""}
+          <span style="font-size:12px;color:var(--txt3);margin-left:auto">▾</span>
+        </div>
+        <div class="mit-body" id="${id}">
+          <p class="mit-desc">${esc(m.description||"")}</p>
+          <div class="mit-steps-title">Como Resolver</div>
+          <ul class="mit-steps">
+            ${(m.fix||[]).map(f=>`<li>${esc(f)}</li>`).join("")}
+          </ul>
+          ${(m.commands||[]).length>0 ? `
+          <div class="mit-cmds">
+            <div class="mit-steps-title">Comandos</div>
+            <div class="mit-cmd-block">${(m.commands||[]).map(c=>esc(c)).join("<br>")}</div>
+          </div>` : ""}
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<p style="color:var(--grn);font-size:12px;padding:.5rem">✓ Nenhuma mitigação específica necessária com base nos serviços detectados.</p>`;
+  }
+  html += `</div>`;
+
+  // ── Raw tab ──
+  const rawData = h.full_raw || Object.values(h.scan_results||{}).join("\n\n") || "Sem dados raw.";
+  html += `<div class="tab-pane" id="tp_raw_${h.address.replace(/\./g,'_')}">
+    <pre class="raw-pre">${esc(rawData.substring(0,15000))}</pre>
+  </div>`;
+
+  html += `</div></div>`; // close host-block
+
+  // ── Secção de Histórico sempre visível ──
+  html += buildHistorySection(h);
+
+  return html;
+}
+
+function buildHistorySection(h) {
+  const history = h.scan_history || [];
+  const addr_ = h.address.replace(/\./g,'_');
+  let html = `<div style="margin-top:1.5rem;">
+    <div class="sec-title">Histórico de Scans <span style="font-size:11px;font-weight:400;color:var(--txt3);text-transform:none;letter-spacing:0">${history.length} entrada${history.length!==1?"s":""} guardada${history.length!==1?"s":""}</span></div>`;
+
+  if (history.length === 0) {
+    html += `<div style="background:var(--bg2);border:1px solid var(--bdr);border-radius:var(--r2);padding:1.25rem;text-align:center;color:var(--txt3);font-size:12px;">
+      Nenhum scan guardado ainda. Os resultados aparecem aqui após executar scans.
+    </div>`;
+    html += `</div>`;
+    return html;
+  }
+
+  // Agrupar por sessão
+  const sessions = [];
+  const sessionMap = {};
+  history.forEach(e => {
+    const sKey = e.session_ts || e.started_at || "unknown";
+    if (!sessionMap[sKey]) { sessionMap[sKey] = []; sessions.push(sKey); }
+    sessionMap[sKey].push(e);
+  });
+
+  sessions.forEach((sKey, si) => {
+    const entries = sessionMap[sKey];
+    const sessDate = sKey !== "unknown" ? new Date(sKey).toLocaleString("pt-PT") : "Sessão desconhecida";
+    const sessTotalPorts = [...new Set(entries.flatMap(e => e.stats?.open_ports_found||[]))];
+    const sessTotalVulns = entries.reduce((a,e)=>a+(e.stats?.vulns_found||0),0);
+    const sessErrors = entries.filter(e=>e.stats?.has_error).length;
+
+    html += `<div style="margin-bottom:1rem;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <div style="font-family:var(--display);font-size:12px;font-weight:600;color:var(--txt2);letter-spacing:.05em;text-transform:uppercase;">
+          Sessão ${si+1}
+        </div>
+        <div style="font-size:11px;color:var(--txt3);">${sessDate}</div>
+        <div style="display:flex;gap:5px;margin-left:auto;">
+          ${sessTotalPorts.length>0?`<span class="hist-chip port">${sessTotalPorts.length} porto${sessTotalPorts.length>1?"s":""}</span>`:""}
+          ${sessTotalVulns>0?`<span class="hist-chip vuln">${sessTotalVulns} vuln</span>`:""}
+          ${sessErrors>0?`<span style="font-size:10px;padding:1px 7px;border-radius:3px;font-weight:600;background:rgba(255,62,90,.1);color:var(--red);border:1px solid rgba(255,62,90,.25);">${sessErrors} erro${sessErrors>1?"s":""}</span>`:""}
+          <span style="font-size:10px;color:var(--txt3);">${entries.length} scan${entries.length>1?"s":""}</span>
+        </div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--bdr);border-radius:var(--r2);overflow:hidden;">
+        <table class="ptable" style="margin:0;">
+          <thead><tr>
+            <th style="width:20px"></th>
+            <th>Scan</th>
+            <th>Hora</th>
+            <th>Duração</th>
+            <th>Portas encontradas</th>
+            <th>Vulns</th>
+            <th>Linhas</th>
+            <th style="width:30px"></th>
+          </tr></thead>
+          <tbody>`;
+
+    entries.forEach((entry, ei) => {
+      const entryId = `rh_${addr_}_${si}_${ei}`;
+      const hasErr = entry.stats?.has_error;
+      const hasVulns = (entry.stats?.vulns_found||0) > 0;
+      const hasPorts = (entry.stats?.open_ports_found||[]).length > 0;
+      const iconTxt = hasErr ? "✗" : hasVulns ? "!" : "✓";
+      const iconColor = hasErr ? "var(--red)" : hasVulns ? "var(--amb)" : "var(--grn)";
+      const startedDt = entry.started_at ? new Date(entry.started_at) : null;
+      const finishedDt = entry.finished_at ? new Date(entry.finished_at) : null;
+      const durMs = startedDt && finishedDt ? finishedDt - startedDt : null;
+      const durStr = durMs !== null ? (durMs < 1000 ? durMs+"ms" : (durMs/1000).toFixed(1)+"s") : "—";
+      const timeStr = startedDt ? startedDt.toLocaleTimeString("pt-PT") : "—";
+      const portsFound = entry.stats?.open_ports_found || [];
+      const vulnsFound = entry.stats?.vulns_found || 0;
+      const lines = entry.stats?.lines || 0;
+
+      html += `<tr style="cursor:pointer;" onclick="toggleHistEntry('${entryId}')">
+        <td style="text-align:center;font-size:12px;font-weight:700;color:${iconColor}">${iconTxt}</td>
+        <td>
+          <div style="font-size:12px;font-weight:500;color:var(--txt)">${esc(entry.scan_name||entry.scan_id)}</div>
+          <div style="font-size:10px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px">${esc(entry.cmd||"")}</div>
+        </td>
+        <td style="font-size:11px;color:var(--txt2);white-space:nowrap">${timeStr}</td>
+        <td style="font-size:11px;color:var(--txt2)">${durStr}</td>
+        <td>
+          <div style="display:flex;flex-wrap:wrap;gap:3px;">
+            ${portsFound.length>0 ? portsFound.map(p=>`<span class="port-chip">${p}</span>`).join("") : '<span style="color:var(--txt3);font-size:11px;">—</span>'}
+          </div>
+        </td>
+        <td style="font-size:12px;font-weight:600;color:${vulnsFound>0?'var(--red)':'var(--txt3)'}">
+          ${vulnsFound > 0 ? vulnsFound : "—"}
+        </td>
+        <td style="font-size:11px;color:var(--txt3)">${lines}</td>
+        <td style="text-align:center;font-size:11px;color:var(--txt3);" id="hh_${entryId}">▾</td>
+      </tr>
+      <tr>
+        <td colspan="8" style="padding:0;">
+          <div class="hist-body" id="hb_${entryId}">
+            <div class="hist-body-inner" style="border-top:1px solid var(--bdr);">
+              <div style="font-size:10px;color:var(--txt3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Output Raw — ${esc(entry.scan_name||entry.scan_id)}</div>
+              <pre class="hist-raw-pre">${esc((entry.raw||"Sem output.").substring(0,8000))}</pre>
+            </div>
+          </div>
+        </td>
+      </tr>`;
+    });
+
+    html += `</tbody></table></div></div>`;
+  });
+
+  html += `</div>`;
+  return html;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function showView(id) {
+  ["welcomeView","scanView","reportView"].forEach(v => {
+    document.getElementById(v).style.display = v===id ? "block" : "none";
+  });
+}
+
+function switchTab(tabEl, paneId) {
+  const block = tabEl.closest(".host-block");
+  block.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  block.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  tabEl.classList.add("active");
+  const pane = document.getElementById(paneId);
+  if (pane) pane.classList.add("active");
+}
+
+function toggleMit(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle("open");
+}
+
+function toggleHistEntry(id) {
+  const head = document.getElementById(`hh_${id}`);
+  const body = document.getElementById(`hb_${id}`);
+  if (body) body.classList.toggle("open");
+  if (head) {
+    if (head.tagName === "TD") {
+      const isOpen = body && body.classList.contains("open");
+      head.textContent = isOpen ? "▴" : "▾";
+    } else {
+      head.classList.toggle("open");
+    }
+  }
+}
+
+function esc(s) {
+  if (!s) return "";
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function exportJSON(ip) {
+  const h = hosts[ip];
+  if (!h) return;
+  const a = document.createElement("a");
+  a.href = `/api/report/json/${ip}`;
+  a.download = `kaliscan_${ip}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ── Scan Picker Modal ─────────────────────────────────────
+const SCAN_OPTIONS = [
+  {id:"ping_sweep",     name:"Ping Sweep",            desc:"Descoberta de hosts activos",          cmd:"nmap -sn {target}",                          icon:"◎"},
+  {id:"tcp_connect",    name:"TCP Connect",            desc:"Top 1000 portas TCP",                  cmd:"nmap -sT {target}",                           icon:"⇌"},
+  {id:"version_os",     name:"Versões + OS",           desc:"Detecção de versões e sistema operativo",cmd:"nmap -sV -O -v {target}",                  icon:"🔍"},
+  {id:"default_scripts",name:"Scripts Padrão",         desc:"Scripts NSE por defeito (-sC -sV)",    cmd:"nmap -sC -sV {target}",                       icon:"📋"},
+  {id:"ftp_backdoor",   name:"FTP Backdoor",           desc:"Verifica CVE-2011-2523 (vsftpd)",       cmd:"nmap --script=ftp-vsftpd-backdoor,ftp-anon -p 21 {target}", icon:"🚪"},
+  {id:"smb_enum",       name:"SMB Análise",            desc:"Enum utilizadores, shares e vulns SMB", cmd:"nmap --script smb-enum-users,smb-vuln-ms17-010 -p 445,139 {target}", icon:"🗂"},
+  {id:"http_scan",      name:"HTTP Análise",           desc:"Headers, métodos, enumeração web",      cmd:"nmap --script http-headers,http-methods,http-enum -p 80,443 {target}", icon:"🌐"},
+  {id:"aggressive",     name:"Scan Agressivo",         desc:"OS + versões + scripts + traceroute",   cmd:"nmap -A -T4 {target}",                        icon:"⚡"},
+  {id:"syn_stealth",    name:"SYN Stealth",            desc:"Scan furtivo portas 1-1024",            cmd:"nmap -sS -T4 -p 1-1024 {target}",             icon:"👁"},
+  {id:"full_vuln",      name:"Vulnerabilidades NSE",   desc:"Todos os scripts de vulnerabilidades",  cmd:"nmap -sS -sV -O -p- --script vuln,exploit,auth --script-timeout 30s {target}", icon:"🛡"},
+];
+
+let pickerTargetIp = null;
+
+function openScanPicker(ip) {
+  pickerTargetIp = ip;
+  document.getElementById("pickerIp").textContent = ip;
+  const body = document.getElementById("pickerBody");
+
+  let html = SCAN_OPTIONS.map(o => `
+    <div class="scan-opt" onclick="runSingleScan('${ip}','${o.id}')">
+      <div class="scan-opt-icon">${o.icon}</div>
+      <div class="scan-opt-info">
+        <div class="scan-opt-name">${o.name}</div>
+        <div class="scan-opt-desc">${o.desc}</div>
+      </div>
+      <div class="scan-opt-cmd">${o.cmd.replace("{target}", ip)}</div>
+    </div>`).join("");
+
+  html += `<div class="modal-sep"></div>
+    <div class="scan-opt full" onclick="startFullScan('${ip}');closeScanPickerDirect()">
+      <div class="scan-opt-icon">🔴</div>
+      <div class="scan-opt-info">
+        <div class="scan-opt-name" style="color:var(--grn)">Scan Completo</div>
+        <div class="scan-opt-desc">Executa todos os scans em sequência + relatório final</div>
+      </div>
+      <div class="scan-opt-cmd">todos os módulos</div>
+    </div>`;
+
+  body.innerHTML = html;
+  document.getElementById("scanPickerOverlay").classList.add("open");
+}
+
+function closeScanPicker(e) {
+  if (e.target === document.getElementById("scanPickerOverlay")) closeScanPickerDirect();
+}
+
+function closeScanPickerDirect() {
+  document.getElementById("scanPickerOverlay").classList.remove("open");
+  pickerTargetIp = null;
+}
+
+// ── Single scan (individual) ──────────────────────────────
+function runSingleScan(ip, scanId) {
+  closeScanPickerDirect();
+  const network = document.getElementById("netInput").value.trim();
+  const opt = SCAN_OPTIONS.find(o => o.id === scanId);
+  const scanName = opt ? opt.name : scanId;
+
+  showView("scanView");
+  document.getElementById("svTitle").textContent = `${scanName} → ${ip}`;
+  document.getElementById("svStatus").textContent = "A iniciar...";
+  document.getElementById("svSpin").style.display = "block";
+
+  // Show single step row
+  const stepsEl = document.getElementById("scanSteps");
+  stepsEl.innerHTML = `<div class="step-row" id="step_${scanId}">
+    <div class="step-icon wait" id="si_${scanId}">○</div>
+    <span class="step-name">${scanName}</span>
+    <span class="step-cmd" id="sc_${scanId}">${opt ? opt.desc : ''}</span>
+  </div>`;
+
+  const term = document.getElementById("termOut");
+  term.innerHTML = "";
+
+  if (currentScanES) currentScanES.close();
+  currentScanES = new EventSource(`/api/single-scan/stream?target=${encodeURIComponent(ip)}&scan_id=${scanId}&network=${encodeURIComponent(network)}`);
+
+  currentScanES.onmessage = e => {
+    const msg = JSON.parse(e.data);
+
+    if (msg.type === "scan_start") {
+      const row = document.getElementById(`step_${msg.scan_id}`);
+      const icon = document.getElementById(`si_${msg.scan_id}`);
+      const cmd = document.getElementById(`sc_${msg.scan_id}`);
+      if (row) row.className = "step-row running";
+      if (icon) { icon.className = "step-icon run"; icon.innerHTML = '<div class="spin" style="width:12px;height:12px;border-width:1.5px"></div>'; }
+      if (cmd) cmd.textContent = msg.cmd;
+      appendTerm(`<span class="ti">▶ ${esc(msg.cmd)}</span>`);
+    }
+    else if (msg.type === "scan_done") {
+      const row = document.getElementById(`step_${msg.scan_id}`);
+      const icon = document.getElementById(`si_${msg.scan_id}`);
+      if (row) row.className = "step-row done";
+      if (icon) { icon.className = "step-icon ok"; icon.textContent = "✓"; }
+      document.getElementById("svSpin").style.display = "none";
+      document.getElementById("svStatus").textContent = "Concluído";
+    }
+    else if (msg.type === "line") {
+      const d = msg.data;
+      const cls = /VULNERABLE|CVE-|EXPLOIT|BACKDOOR/.test(d) ? "tv"
+                : /open/.test(d) ? "tl"
+                : /WARNING|ERROR/.test(d) ? "tw"
+                : /Nmap|Starting/.test(d) ? "ti"
+                : "td";
+      appendTerm(`<span class="${cls}">${esc(d)}</span>`);
+    }
+    else if (msg.type === "complete") {
+      const h = msg.host;
+      h.new = false;
+      hosts[ip] = h;
+      renderHosts();
+      showReport(h);
+      currentScanES.close();
+    }
+  };
+
+  currentScanES.onerror = () => {
+    document.getElementById("svSpin").style.display = "none";
+    document.getElementById("svStatus").textContent = "Conexão encerrada";
+  };
+}// ── Export functions ─────────────────────────────────────
+function exportPDFReport(ip) {
+  const h = hosts[ip];
+  if (!h || !h.last_scanned) {
+    alert("Execute pelo menos um scan neste host antes de exportar o relatório PDF.");
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = `/api/report/pdf/${ip}`;
+  a.download = `kaliscan_${ip}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportAllPDF() {
+  const scanned = Object.values(hosts).filter(h => h.last_scanned);
+  if (scanned.length === 0) {
+    alert("Nenhum host foi scaneado ainda. Execute pelo menos um scan antes de exportar.");
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = `/api/report/pdf/all`;
+  a.download = `kaliscan_full_report.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportAllJSON() {
+  const scanned = Object.values(hosts).filter(h => h.last_scanned);
+  if (scanned.length === 0) {
+    alert("Nenhum host foi scaneado ainda. Execute pelo menos um scan antes de exportar.");
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = `/api/report/json/all`;
+  a.download = `kaliscan_all.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ── Export menu toggle ────────────────────────────────────
+function toggleExportMenu() {
+  const menu = document.getElementById("exportMenu");
+  if (!menu) return;
+  const isOpen = menu.style.display === "block";
+  menu.style.display = isOpen ? "none" : "block";
+  if (!isOpen) {
+    // Fechar ao clicar fora
+    setTimeout(() => {
+      const handler = (e) => {
+        if (!document.getElementById("exportMenuBtn").contains(e.target)) {
+          menu.style.display = "none";
+          document.removeEventListener("click", handler);
+        }
+      };
+      document.addEventListener("click", handler);
+    }, 10);
+  }
+}
+</script>
+</body>
+</html>
